@@ -1,0 +1,201 @@
+<!-- VIAJE COM O ÁDAMO V2 PROFISSIONAL -->
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Viaje com o Ádamo</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+<style>
+body{margin:0;background:#1e3c72;font-family:Arial}
+.container{max-width:1000px;margin:auto;background:#fff;border-radius:15px;padding:15px}
+
+.seat{width:55px;height:55px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:bold;cursor:pointer}
+
+.available{background:#eee}
+.selected{background:#2ecc71;color:#fff}
+.blocked{background:#e74c3c;color:#fff}
+.reserved{background:#3498db;color:#fff}
+
+.row{display:flex;justify-content:center;gap:20px;margin:8px}
+.aisle{width:50px}
+
+button{padding:10px 20px;border:none;border-radius:30px;background:#25d366;color:#fff;font-weight:bold}
+
+.admin{background:#eee;padding:15px;margin-top:20px;border-radius:10px}
+
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h2>🚌 Viaje com o Ádamo</h2>
+
+<div id="bus"></div>
+
+<p>Selecionados: <span id="list"></span></p>
+<p>Total: R$ <span id="total"></span></p>
+<p>Vagas restantes: <span id="rest"></span></p>
+
+<button id="zap" disabled>Enviar WhatsApp</button>
+
+<div id="qrcode"></div>
+
+<div class="admin" id="admin" style="display:none">
+
+<h3>Painel Admin</h3>
+
+Senha:
+<input type="password" id="pass">
+
+<button onclick="login()">Entrar</button>
+
+<br><br>
+
+<button onclick="exportCSV()">Exportar Reservas</button>
+
+<div id="adminSeats"></div>
+
+</div>
+
+</div>
+
+<script>
+
+const TOTAL=44;
+const PRICE=90;
+const PHONE="5511986518123";
+
+let blocked=JSON.parse(localStorage.blocked||"[]");
+let reserved=JSON.parse(localStorage.reserved||"[]");
+let selected=JSON.parse(localStorage.selected||"[]");
+
+const bus=document.getElementById("bus");
+
+function draw(){
+
+bus.innerHTML="";
+let n=1;
+
+for(let r=0;r<11;r++){
+
+let row=document.createElement("div");
+row.className="row";
+
+for(let i=0;i<2;i++)row.append(seat(n++));
+row.append(Object.assign(document.createElement("div"),{className:"aisle"}));
+for(let i=0;i<2;i++)row.append(seat(n++));
+
+bus.append(row);
+}
+
+document.getElementById("list").innerText=selected.join(", ")||"nenhum";
+document.getElementById("total").innerText=selected.length*PRICE;
+document.getElementById("rest").innerText=TOTAL-blocked.length-reserved.length;
+
+localStorage.blocked=JSON.stringify(blocked);
+localStorage.reserved=JSON.stringify(reserved);
+localStorage.selected=JSON.stringify(selected);
+
+document.getElementById("zap").disabled=!selected.length;
+
+adminDraw();
+}
+
+function seat(n){
+
+let id=String(n).padStart(2,"0");
+let d=document.createElement("div");
+
+d.className="seat";
+
+if(blocked.includes(id))d.classList.add("blocked");
+else if(reserved.includes(id))d.classList.add("reserved");
+else if(selected.includes(id))d.classList.add("selected");
+else d.classList.add("available");
+
+d.innerText=id;
+
+if(!blocked.includes(id)&&!reserved.includes(id))
+d.onclick=()=>{
+selected.includes(id)?selected=selected.filter(s=>s!=id):selected.push(id);
+draw();
+};
+
+return d;
+}
+
+document.getElementById("zap").onclick=()=>{
+
+reserved.push(...selected);
+selected=[];
+
+let msg=encodeURIComponent("Reserva assentos: "+reserved.join(", "));
+window.open("https://wa.me/"+PHONE+"?text="+msg);
+
+draw();
+makeQR();
+}
+
+function makeQR(){
+
+document.getElementById("qrcode").innerHTML="";
+new QRCode(document.getElementById("qrcode"),"https://wa.me/"+PHONE);
+
+}
+
+function login(){
+
+if(document.getElementById("pass").value==="Nicolas1"){
+document.getElementById("adminSeats").style.display="block";
+adminDraw();
+}else alert("senha errada");
+
+}
+
+function adminDraw(){
+
+let a=document.getElementById("adminSeats");
+if(!a)return;
+
+a.innerHTML="";
+
+for(let i=1;i<=TOTAL;i++){
+
+let id=String(i).padStart(2,"0");
+let b=document.createElement("button");
+
+b.innerText=id;
+
+b.onclick=()=>{
+blocked.includes(id)?blocked=blocked.filter(x=>x!=id):blocked.push(id);
+draw();
+};
+
+a.append(b);
+}
+
+}
+
+function exportCSV(){
+
+let csv="assento\n"+reserved.join("\n");
+let blob=new Blob([csv],{type:"text/csv"});
+let a=document.createElement("a");
+a.href=URL.createObjectURL(blob);
+a.download="reservas.csv";
+a.click();
+
+}
+
+if(location.hash=="#admin")document.getElementById("admin").style.display="block";
+
+draw();
+
+</script>
+
+</body>
+</html>
